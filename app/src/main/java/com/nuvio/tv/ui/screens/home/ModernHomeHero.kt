@@ -352,7 +352,6 @@ internal fun ModernHeroGradientLayer(
                 )
 
                 onDrawBehind {
-                    if (reducedEffects && isTrailerPlayingFullScreen()) return@onDrawBehind
                     // 1. Horizontal fade (reversed in RTL)
                     val rectLeft = if (isRtl) size.width - horizontalFadeEndX else 0f
                     drawRect(
