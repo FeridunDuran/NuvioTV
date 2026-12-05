@@ -29,10 +29,16 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import retrofit2.Response
 
 class TraktProgressServiceFailureTest {
+
+    @Before
+    fun noStartupDelay() {
+        TraktProgressService.startupRefreshDelayMs = 0L
+    }
     private val traktApi = mockk<TraktApi>()
 
     @Test
@@ -102,6 +108,7 @@ class TraktProgressServiceFailureTest {
 
         val authService = mockk<TraktAuthService>()
         every { authService.isCircuitClosed() } returns true
+        every { authService.hasRequiredCredentials() } returns true
         coEvery { authService.getCurrentAuthState() } returns TraktAuthState(accessToken = "access", refreshToken = "refresh")
         coEvery { authService.executeAuthorizedRequest<Any?>(any()) } coAnswers {
             firstArg<suspend (String) -> Response<Any?>>().invoke("Bearer test")

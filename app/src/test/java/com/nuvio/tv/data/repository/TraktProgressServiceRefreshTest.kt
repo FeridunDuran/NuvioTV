@@ -29,10 +29,16 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Test
 import retrofit2.Response
 
 class TraktProgressServiceRefreshTest {
+
+    @Before
+    fun noStartupDelay() {
+        TraktProgressService.startupRefreshDelayMs = 0L
+    }
     private val traktApi = mockk<TraktApi>()
     private val lastActivitiesCalls = AtomicInteger()
     private val playbackCalls = AtomicInteger()
@@ -198,6 +204,7 @@ class TraktProgressServiceRefreshTest {
 
         val authService = mockk<TraktAuthService>()
         every { authService.isCircuitClosed() } returns true
+        every { authService.hasRequiredCredentials() } returns true
         coEvery { authService.getCurrentAuthState() } answers {
             if (signedIn) TraktAuthState(accessToken = "access", refreshToken = "refresh") else TraktAuthState()
         }

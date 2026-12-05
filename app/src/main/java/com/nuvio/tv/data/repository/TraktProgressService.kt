@@ -93,6 +93,11 @@ class TraktProgressService @Inject constructor(
         private const val WATCHED_PAGE_LIMIT = 250
         private const val WATCHED_MAX_PAGES = 1_000
         private const val WATCHED_SHOWS_EXTENDED = "progress"
+        /** Personal build: first automatic Trakt refresh after cold start. Tests set 0. */
+        @VisibleForTesting
+        @Volatile
+        internal var startupRefreshDelayMs: Long = 15_000L
+
         private val MAPPING_CONCURRENCY =
             maxOf(2, minOf(Runtime.getRuntime().availableProcessors() * 2, 16))
     }
@@ -1030,10 +1035,10 @@ class TraktProgressService @Inject constructor(
     }
 
     private fun refreshEvents(): Flow<Unit> {
-        // Keep cold-start IO/metadata work out of the initial home render. Explicit
-        // connection/manual refresh signals remain immediate during this delay.
+        // Personal build: keep cold-start IO/metadata work out of the initial home render.
+        // Explicit connection/manual refresh signals remain immediate during this delay.
         val automaticRefreshes = flow {
-            delay(15_000L)
+            delay(startupRefreshDelayMs)
             emit(Unit)
             emitAll(refreshTicker())
         }
