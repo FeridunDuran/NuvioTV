@@ -1,5 +1,7 @@
 package com.nuvio.tv.data.repository
 
+import com.nuvio.tv.core.util.normalizeForMatching
+
 internal data class EpisodeMappingEntry(
     val season: Int,
     val episode: Int,
@@ -13,7 +15,8 @@ internal fun remapEpisodeByTitleOrIndex(
     requestedVideoId: String?,
     requestedTitle: String? = null,
     addonEpisodes: List<EpisodeMappingEntry>,
-    traktEpisodes: List<EpisodeMappingEntry>
+    traktEpisodes: List<EpisodeMappingEntry>,
+    preferSameNumberOverIndex: Boolean = false
 ): EpisodeMappingEntry? {
     return remapEpisodeBetweenLists(
         requestedSeason = requestedSeason,
@@ -21,7 +24,8 @@ internal fun remapEpisodeByTitleOrIndex(
         requestedVideoId = requestedVideoId,
         requestedTitle = requestedTitle,
         sourceEpisodes = addonEpisodes,
-        targetEpisodes = traktEpisodes
+        targetEpisodes = traktEpisodes,
+        preferSameNumberOverIndex = preferSameNumberOverIndex
     )
 }
 
@@ -61,7 +65,8 @@ private fun remapEpisodeBetweenLists(
     requestedVideoId: String?,
     requestedTitle: String?,
     sourceEpisodes: List<EpisodeMappingEntry>,
-    targetEpisodes: List<EpisodeMappingEntry>
+    targetEpisodes: List<EpisodeMappingEntry>,
+    preferSameNumberOverIndex: Boolean = false
 ): EpisodeMappingEntry? {
     if (sourceEpisodes.isEmpty() || targetEpisodes.isEmpty()) return null
 
@@ -93,23 +98,26 @@ private fun remapEpisodeBetweenLists(
         }
     }
 
+    // The whole-show index below shifts every later episode when any earlier season's
+    // count differs, so an episode the target also has keeps its number.
+    if (preferSameNumberOverIndex) {
+        orderedTargetEpisodes.firstOrNull {
+            it.season == currentSourceEpisode.season && it.episode == currentSourceEpisode.episode
+        }?.let { return it }
+    }
+
     val sourceIndex = orderedSourceEpisodes.indexOf(currentSourceEpisode)
     if (sourceIndex !in orderedTargetEpisodes.indices) return null
 
     return orderedTargetEpisodes[sourceIndex]
 }
 
-private val NON_ALPHANUMERIC = Regex("[^a-z0-9]+")
-private val COLLAPSED_SPACES = Regex("\\s+")
 private val normalizedTitleCache = java.util.concurrent.ConcurrentHashMap<String, String>()
 
 private fun normalizeEpisodeTitle(title: String?, cache: java.util.concurrent.ConcurrentHashMap<String, String>): String {
     if (title == null) return ""
     return cache.getOrPut(title) {
-        title.lowercase()
-            .replace(NON_ALPHANUMERIC, " ")
-            .trim()
-            .replace(COLLAPSED_SPACES, " ")
+        title.normalizeForMatching()
     }
 }
 

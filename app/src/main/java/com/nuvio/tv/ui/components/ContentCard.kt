@@ -101,6 +101,7 @@ fun ContentCard(
     focusedPosterBackdropExpandDelaySeconds: Int = 3,
     focusedPosterBackdropTrailerEnabled: Boolean = false,
     focusedPosterBackdropTrailerMuted: Boolean = true,
+    descriptionAutoScrollEnabled: Boolean = false,
     trailerPreviewUrl: String? = null,
     trailerPreviewAudioUrl: String? = null,
     onRequestTrailerPreview: (MetaPreview) -> Unit = {},
@@ -241,7 +242,15 @@ fun ContentCard(
         } else {
             baseCardWidth
         }
-        val requestWidthPx = remember(maxRequestCardWidth, density) {
+        val imageRequestCardWidth = if (effectiveExpandEnabled && isBackdropExpanded) {
+            maxRequestCardWidth
+        } else {
+            baseCardWidth
+        }
+        val requestWidthPx = remember(imageRequestCardWidth, density) {
+            with(density) { imageRequestCardWidth.roundToPx() }.coerceAtLeast(1)
+        }
+        val logoRequestWidthPx = remember(maxRequestCardWidth, density) {
             with(density) { maxRequestCardWidth.roundToPx() }.coerceAtLeast(1)
         }
         val requestHeightPx = remember(baseCardHeight, density) {
@@ -285,13 +294,13 @@ fun ContentCard(
         val logoRequestHeightPx = remember(density) {
             with(density) { NuvioTheme.spacing.xxxl.roundToPx() }
         }
-        val logoModel = remember(item.logo, requestWidthPx, logoRequestHeightPx) {
+        val logoModel = remember(item.logo, logoRequestWidthPx, logoRequestHeightPx) {
             item.logo?.let { logoUrl ->
                 ImageRequest.Builder(context)
                     .data(logoUrl)
                     .crossfade(false)
-                    .memoryCacheKey("${logoUrl}_${requestWidthPx}x${logoRequestHeightPx}")
-                    .size(width = requestWidthPx, height = logoRequestHeightPx)
+                    .memoryCacheKey("${logoUrl}_${logoRequestWidthPx}x${logoRequestHeightPx}")
+                    .size(width = logoRequestWidthPx, height = logoRequestHeightPx)
                     .build()
             }
         }
@@ -691,14 +700,14 @@ fun ContentCard(
                     }
                     item.description?.takeIf { it.isNotBlank() }?.let { description ->
                         Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
-                        Text(
+                        AutoScrollingText(
                             text = description,
                             style = MaterialTheme.typography.bodySmall.copy(
                                 textDirection = description.contentTextDirection()
                             ),
                             color = NuvioTheme.colors.TextPrimary,
                             maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            autoScrollEnabled = descriptionAutoScrollEnabled
                         )
                     }
                     } // Column (expanded)

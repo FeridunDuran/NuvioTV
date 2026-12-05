@@ -1,6 +1,9 @@
 package com.nuvio.tv.core.torrent
 
+import android.system.ErrnoException
+import android.system.Os
 import com.nuvio.engine.NuvioEngineConfig
+import com.nuvio.engine.NuvioStorageMode
 import com.nuvio.engine.NuvioTorrentProfile
 import com.nuvio.engine.NuvioUploadMode
 import java.io.File
@@ -10,12 +13,20 @@ internal fun buildTorrentEngineConfig(
     cacheDirectory: File,
     uploadEnabled: Boolean,
     torrentProfile: TorrentProfile,
-    diskCacheCapacityBytes: Long
+    cacheSize: TorrentCacheSize,
+    memoryStorageCapacityBytes: Long
 ): NuvioEngineConfig = NuvioEngineConfig(
     dataDirectory = stateDirectory,
     cacheDirectory = cacheDirectory,
-    diskCacheCapacityBytes = diskCacheCapacityBytes,
+    diskCacheCapacityBytes = cacheSize.bytes,
+    // Personal build: small read cache for 1.3 GB RAM TVs.
     memoryCacheCapacityBytes = 32L * 1024 * 1024,
+    storageMode = if (cacheSize == TorrentCacheSize.MEMORY_ONLY) {
+        NuvioStorageMode.Memory
+    } else {
+        NuvioStorageMode.Disk
+    },
+    memoryStorageCapacityBytes = memoryStorageCapacityBytes,
     torrentProfile = when (torrentProfile) {
         TorrentProfile.SOFT -> NuvioTorrentProfile.Soft
         TorrentProfile.BALANCED -> NuvioTorrentProfile.Balanced
@@ -28,6 +39,32 @@ internal fun buildTorrentEngineConfig(
     },
     streamInactivityTimeoutMilliseconds = 0
 )
+
+private const val MiB = 1024L * 1024L
+internal const val MinTorrentMemoryStorageBytes = 128L * MiB
+internal const val MaxTorrentMemoryStorageBytes = 512L * MiB
+
+internal fun torrentMemoryStorageCapacityBytes(totalMemoryBytes: Long, lowRamDevice: Boolean): Long =
+    if (lowRamDevice) {
+        MinTorrentMemoryStorageBytes
+    } else {
+        (totalMemoryBytes / 8).coerceIn(MinTorrentMemoryStorageBytes, MaxTorrentMemoryStorageBytes)
+    }
+
+internal fun measureTorrentPayloadBytes(
+    cacheDirectory: File,
+    storedBytes: (File) -> Long = ::allocatedFileBytes
+): Long = File(cacheDirectory, "payload")
+    .walkTopDown()
+    .filter { it.isFile }
+    .sumOf(storedBytes)
+
+private fun allocatedFileBytes(file: File): Long = try {
+    val stat = Os.lstat(file.path)
+    minOf(stat.st_size, stat.st_blocks * 512L)
+} catch (_: ErrnoException) {
+    0L
+}
 
 internal fun migrateNestedPayloadDirectory(cacheDirectory: File) {
     val payloadDirectory = File(cacheDirectory, "payload")

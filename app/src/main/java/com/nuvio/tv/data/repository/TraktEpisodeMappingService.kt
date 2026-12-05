@@ -3,8 +3,10 @@ package com.nuvio.tv.data.repository
 import android.util.Log
 import com.nuvio.tv.data.remote.api.TraktApi
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -141,13 +143,17 @@ class TraktEpisodeMappingService @Inject constructor(
             return null
         }
 
+        // Writes (scrobbles, marking watched/unwatched) keep the addon's number when Trakt has
+        // that exact episode and no unique title match says otherwise, matching how reads keep
+        // Trakt's number when the addon has it. Episodes Trakt lacks still use the index.
         val mapped = remapEpisodeByTitleOrIndex(
             requestedSeason = requestedSeason,
             requestedEpisode = requestedEpisode,
             requestedVideoId = videoId,
             requestedTitle = episodeTitle,
             addonEpisodes = addonEpisodes,
-            traktEpisodes = traktEpisodes
+            traktEpisodes = traktEpisodes,
+            preferSameNumberOverIndex = true
         ) ?: return null
 
         cacheMutex.withLock {
@@ -162,50 +168,47 @@ class TraktEpisodeMappingService @Inject constructor(
     ): List<EpisodeMappingEntry> = addonEpisodeListService.episodes(contentId, contentType)
 
     private suspend fun getTraktEpisodes(showLookupId: String): List<EpisodeMappingEntry> {
-        cacheMutex.withLock {
-            traktEpisodesCache[showLookupId]?.let { return it }
-        }
-
-        val existingDeferred = cacheMutex.withLock { traktEpisodesInFlight[showLookupId] }
-        if (existingDeferred != null) {
-            return try { existingDeferred.await() } catch (_: Exception) { emptyList() }
-        }
-
         val deferred = CompletableDeferred<List<EpisodeMappingEntry>>()
-        val weOwn = cacheMutex.withLock {
+        val pending = cacheMutex.withLock {
             traktEpisodesCache[showLookupId]?.let { return it }
-            if (traktEpisodesInFlight.containsKey(showLookupId)) {
-                false
-            } else {
-                traktEpisodesInFlight[showLookupId] = deferred
-                true
+            traktEpisodesInFlight.getOrPut(showLookupId) { deferred }
+        }
+        if (pending !== deferred) return pending.await()
+
+        var episodes = emptyList<EpisodeMappingEntry>()
+        try {
+            episodes = fetchTraktEpisodes(showLookupId)
+            return episodes
+        } finally {
+            withContext(NonCancellable) {
+                cacheMutex.withLock {
+                    if (episodes.isNotEmpty()) {
+                        traktEpisodesCache[showLookupId] = episodes
+                    }
+                    traktEpisodesInFlight.remove(showLookupId)
+                    deferred.complete(episodes)
+                }
             }
         }
-        if (!weOwn) {
-            val other = cacheMutex.withLock { traktEpisodesInFlight[showLookupId] }
-            return try { other?.await() ?: emptyList() } catch (_: Exception) { emptyList() }
-        }
+    }
 
+    private suspend fun fetchTraktEpisodes(showLookupId: String): List<EpisodeMappingEntry> {
         val seasonsResponse = traktAuthService.executeAuthorizedRequest { authHeader ->
             traktApi.getShowSeasons(
                 authorization = authHeader,
                 id = showLookupId,
                 extended = "episodes"
             )
-        } ?: run {
-            cleanupTraktFlight(showLookupId)
-            return emptyList()
-        }
+        } ?: return emptyList()
         if (!seasonsResponse.isSuccessful) {
             Log.w(
                 TAG,
                 "getTraktEpisodes: seasons request failed code=${seasonsResponse.code()} id=$showLookupId"
             )
-            cleanupTraktFlight(showLookupId)
             return emptyList()
         }
 
-        val traktEpisodes = seasonsResponse.body()
+        return seasonsResponse.body()
             .orEmpty()
             .asSequence()
             .filter { (it.number ?: 0) > 0 }
@@ -223,19 +226,6 @@ class TraktEpisodeMappingService @Inject constructor(
                     }
             }
             .toList()
-
-        if (traktEpisodes.isNotEmpty()) {
-            cacheMutex.withLock {
-                traktEpisodesCache[showLookupId] = traktEpisodes
-            }
-        }
-        deferred.complete(traktEpisodes)
-        cleanupTraktFlight(showLookupId)
-        return traktEpisodes
-    }
-
-    private suspend fun cleanupTraktFlight(showLookupId: String) {
-        cacheMutex.withLock { traktEpisodesInFlight.remove(showLookupId) }
     }
 
     private fun cacheKey(
