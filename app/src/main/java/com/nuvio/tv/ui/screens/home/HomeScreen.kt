@@ -194,6 +194,9 @@ fun HomeScreen(
         initialCwResolved,
         modernPresentationReady
     ) {
+        if (!homeStableGateReleased) {
+            Log.d("HomeGate", "inputs: loading=${uiState.isLoading} catalogs=$hasCatalogContent cw=$initialCwResolved presentation=$modernPresentationReady addons=${uiState.installedAddonsCount}")
+        }
         // Track that addons are known (even if isLoading flipped too fast to catch).
         if (uiState.installedAddonsCount > 0) {
             catalogLoadingStarted = true

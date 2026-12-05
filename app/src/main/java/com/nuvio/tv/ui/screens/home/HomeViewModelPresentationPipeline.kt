@@ -363,7 +363,9 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                 // Use a longer debounce while catalogs are still loading to
                 // avoid repeated expensive presentation builds during the
                 // initial burst of catalog arrivals.
-                if (catalogsLoadInProgress) 300L else 80L
+                // Personal build: the first build is behind the startup gate, so do not hold it.
+                if (_modernHomePresentation.value.rows.list.isEmpty()) 0L
+                else if (catalogsLoadInProgress) 300L else 80L
             }
             .collectLatest { input ->
                 val shouldWarmStart = _modernHomePresentation.value.rows.list.isEmpty()
