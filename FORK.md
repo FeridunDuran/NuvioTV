@@ -15,7 +15,8 @@ git merge upstream/dev
 - Do not cherry-pick single upstream commits. A full merge keeps the history in step and later
   merges small. Cherry-picks come back as duplicate conflicts.
 - After a merge: `./gradlew :app:testFullReleaseUnitTest :app:assembleFullRelease`, then install
-  with `adb install -r` and `cmd package compile -m speed -f com.nuvio.tv.turbo`.
+  with `adb install -r` and `cmd package compile -m everything -f com.nuvio.tv.turbo`. Not `speed`: it skips very large functions,
+  and the Home and detail screens are such functions; they then run uncompiled on every start.
 - Rollback tags: `pre-upstream-merge-YYYYMMDD`.
 
 ## Where the fork differs (search for `Personal build`)
