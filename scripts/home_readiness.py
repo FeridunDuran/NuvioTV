@@ -25,7 +25,8 @@ def prop(value):
     shell(f'setprop log.tag.TurboPerf "{value}"')
 
 def require_idle_tv():
-    if re.search(r"state=PlaybackState\s*\{state=(3|4|5|6),", shell("dumpsys", "media_session")):
+    playing = shell("dumpsys", "media_session") + shell("dumpsys", "audio")
+    if re.search(r"state=PlaybackState\s*\{state=(3|4|5|6),|state:started", playing):
         raise SystemExit("Playback active. Measurement postponed.")
 
 

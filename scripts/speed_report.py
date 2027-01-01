@@ -184,11 +184,13 @@ class Tv:
             raise Stop(4, "TV yanıt vermiyor")
 
     def check(self):
-        state = self.shell("dumpsys activity activities | grep -m1 ResumedActivity; echo ==; dumpsys media_session")
+        state = self.shell("dumpsys activity activities | grep -m1 ResumedActivity; echo ==; dumpsys media_session; "
+                           "dumpsys audio | grep state:started")
         front, _, media = state.partition("==")
         if not front.strip() and not media.strip():
             raise Stop(4, "TV'ye ulaşılamadı")
-        if re.search(r"state=PlaybackState\s*\{state=(3|4|5|6),", media):
+        # The app's own player has no media session on some TVs; its audio track is still listed.
+        if re.search(r"state=PlaybackState\s*\{state=(3|4|5|6),|state:started", media):
             raise Stop(3, "TV'de bir şey oynuyor, tuş gönderilmedi")
         if PACKAGE + "/" not in front:
             raise Stop(4, "Nuvio önde değil; ana ekranını açık bırakın")
