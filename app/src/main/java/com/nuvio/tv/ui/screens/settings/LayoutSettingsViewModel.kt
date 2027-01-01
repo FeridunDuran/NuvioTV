@@ -18,6 +18,7 @@ import com.nuvio.tv.data.local.LayoutPreferenceDataStore
 import com.nuvio.tv.data.local.StreamBadgeSettingsDataStore
 import com.nuvio.tv.data.local.TraktSettingsDataStore
 import com.nuvio.tv.data.local.TrailerSettingsDataStore
+import com.nuvio.tv.domain.model.BackgroundMode
 import com.nuvio.tv.domain.model.CardDepthStyle
 import com.nuvio.tv.domain.model.CardDepthSurface
 import com.nuvio.tv.domain.model.ContinueWatchingCardStyle
@@ -29,6 +30,7 @@ import com.nuvio.tv.domain.model.EpisodeOptionsOverlayStyle
 import com.nuvio.tv.domain.model.FocusedPosterTrailerPlaybackTarget
 import com.nuvio.tv.domain.model.HomeLayout
 import com.nuvio.tv.domain.model.HomeImdbRatingsVisibility
+import com.nuvio.tv.domain.model.SidebarGlass
 import com.nuvio.tv.domain.model.enabledAddons
 import com.nuvio.tv.domain.repository.AddonRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -49,9 +51,11 @@ data class LayoutSettingsUiState(
     val heroCatalogKeys: List<String> = emptyList(),
     val sidebarCollapsedByDefault: Boolean = false,
     val modernSidebarEnabled: Boolean = false,
-    val modernSidebarBlurEnabled: Boolean = false,
+    val modernSidebarGlass: SidebarGlass = SidebarGlass.NONE,
     val modernLandscapePostersEnabled: Boolean = false,
     val modernHeroFullScreenBackdropEnabled: Boolean = false,
+    val homeBackgroundMode: BackgroundMode = BackgroundMode.NORMAL,
+    val detailBackgroundMode: BackgroundMode = BackgroundMode.NORMAL,
     val heroSectionEnabled: Boolean = true,
     val discoverLocation: DiscoverLocation = DiscoverLocation.IN_SEARCH,
     val lastNonOffDiscoverLocation: DiscoverLocation = DiscoverLocation.IN_SEARCH,
@@ -91,6 +95,9 @@ data class LayoutSettingsUiState(
     val showFullReleaseDate: Boolean = true,
     val nextUpFromFurthestEpisode: Boolean = true,
     val showUnairedNextUp: Boolean = true,
+    val showPremieresInCw: Boolean = true,
+    val showLibraryBadge: Boolean = true,
+    val hideCalendar: Boolean = false,
     val continueWatchingEnabled: Boolean = true,
     val continueWatchingSortMode: ContinueWatchingSortMode = ContinueWatchingSortMode.DEFAULT,
     val continueWatchingClickAction: ContinueWatchingClickAction = ContinueWatchingClickAction.STREAM,
@@ -113,9 +120,11 @@ sealed class LayoutSettingsEvent {
     data class ToggleHeroCatalog(val catalogKey: String) : LayoutSettingsEvent()
     data class SetSidebarCollapsed(val collapsed: Boolean) : LayoutSettingsEvent()
     data class SetModernSidebarEnabled(val enabled: Boolean) : LayoutSettingsEvent()
-    data class SetModernSidebarBlurEnabled(val enabled: Boolean) : LayoutSettingsEvent()
+    data class SetModernSidebarGlass(val glass: SidebarGlass) : LayoutSettingsEvent()
     data class SetModernLandscapePostersEnabled(val enabled: Boolean) : LayoutSettingsEvent()
     data class SetModernHeroFullScreenBackdropEnabled(val enabled: Boolean) : LayoutSettingsEvent()
+    data class SetHomeBackgroundMode(val mode: BackgroundMode) : LayoutSettingsEvent()
+    data class SetDetailBackgroundMode(val mode: BackgroundMode) : LayoutSettingsEvent()
     data class SetHeroSectionEnabled(val enabled: Boolean) : LayoutSettingsEvent()
     data class SetDiscoverLocation(val location: DiscoverLocation) : LayoutSettingsEvent()
     data class SetPosterLabelsEnabled(val enabled: Boolean) : LayoutSettingsEvent()
@@ -161,6 +170,9 @@ sealed class LayoutSettingsEvent {
     data class SetShowFullReleaseDate(val enabled: Boolean) : LayoutSettingsEvent()
     data class SetNextUpFromFurthestEpisode(val enabled: Boolean) : LayoutSettingsEvent()
     data class SetShowUnairedNextUp(val enabled: Boolean) : LayoutSettingsEvent()
+    data class SetShowPremieresInCw(val enabled: Boolean) : LayoutSettingsEvent()
+    data class SetShowLibraryBadge(val enabled: Boolean) : LayoutSettingsEvent()
+    data class SetHideCalendar(val hidden: Boolean) : LayoutSettingsEvent()
     data class SetContinueWatchingEnabled(val enabled: Boolean) : LayoutSettingsEvent()
     data class SetContinueWatchingSortMode(val mode: ContinueWatchingSortMode) : LayoutSettingsEvent()
     data class SetContinueWatchingClickAction(val action: ContinueWatchingClickAction) : LayoutSettingsEvent()
@@ -238,8 +250,8 @@ class LayoutSettingsViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            layoutPreferenceDataStore.modernSidebarBlurEnabled.distinctUntilChanged().collectLatest { enabled ->
-                updateUiStateIfChanged { it.copy(modernSidebarBlurEnabled = enabled) }
+            layoutPreferenceDataStore.modernSidebarGlass.distinctUntilChanged().collectLatest { glass ->
+                updateUiStateIfChanged { it.copy(modernSidebarGlass = glass) }
             }
         }
         viewModelScope.launch {
@@ -250,6 +262,16 @@ class LayoutSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             layoutPreferenceDataStore.modernHeroFullScreenBackdropEnabled.distinctUntilChanged().collectLatest { enabled ->
                 updateUiStateIfChanged { it.copy(modernHeroFullScreenBackdropEnabled = enabled) }
+            }
+        }
+        viewModelScope.launch {
+            layoutPreferenceDataStore.homeBackgroundMode.distinctUntilChanged().collectLatest { mode ->
+                updateUiStateIfChanged { it.copy(homeBackgroundMode = mode) }
+            }
+        }
+        viewModelScope.launch {
+            layoutPreferenceDataStore.detailBackgroundMode.distinctUntilChanged().collectLatest { mode ->
+                updateUiStateIfChanged { it.copy(detailBackgroundMode = mode) }
             }
         }
         viewModelScope.launch {
@@ -427,6 +449,21 @@ class LayoutSettingsViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
+            layoutPreferenceDataStore.showPremieresInCw.distinctUntilChanged().collectLatest { enabled ->
+                updateUiStateIfChanged { it.copy(showPremieresInCw = enabled) }
+            }
+        }
+        viewModelScope.launch {
+            layoutPreferenceDataStore.showLibraryBadge.distinctUntilChanged().collectLatest { enabled ->
+                updateUiStateIfChanged { it.copy(showLibraryBadge = enabled) }
+            }
+        }
+        viewModelScope.launch {
+            layoutPreferenceDataStore.hideCalendar.distinctUntilChanged().collectLatest { hidden ->
+                updateUiStateIfChanged { it.copy(hideCalendar = hidden) }
+            }
+        }
+        viewModelScope.launch {
             layoutPreferenceDataStore.continueWatchingEnabled
                 .distinctUntilChanged()
                 .collect { enabled ->
@@ -491,9 +528,11 @@ class LayoutSettingsViewModel @Inject constructor(
             is LayoutSettingsEvent.ToggleHeroCatalog -> toggleHeroCatalog(event.catalogKey)
             is LayoutSettingsEvent.SetSidebarCollapsed -> setSidebarCollapsed(event.collapsed)
             is LayoutSettingsEvent.SetModernSidebarEnabled -> setModernSidebarEnabled(event.enabled)
-            is LayoutSettingsEvent.SetModernSidebarBlurEnabled -> setModernSidebarBlurEnabled(event.enabled)
+            is LayoutSettingsEvent.SetModernSidebarGlass -> setModernSidebarGlass(event.glass)
             is LayoutSettingsEvent.SetModernLandscapePostersEnabled -> setModernLandscapePostersEnabled(event.enabled)
             is LayoutSettingsEvent.SetModernHeroFullScreenBackdropEnabled -> setModernHeroFullScreenBackdropEnabled(event.enabled)
+            is LayoutSettingsEvent.SetHomeBackgroundMode -> setHomeBackgroundMode(event.mode)
+            is LayoutSettingsEvent.SetDetailBackgroundMode -> setDetailBackgroundMode(event.mode)
             is LayoutSettingsEvent.SetHeroSectionEnabled -> setHeroSectionEnabled(event.enabled)
             is LayoutSettingsEvent.SetDiscoverLocation -> setDiscoverLocation(event.location)
             is LayoutSettingsEvent.SetPosterLabelsEnabled -> setPosterLabelsEnabled(event.enabled)
@@ -536,6 +575,9 @@ class LayoutSettingsViewModel @Inject constructor(
             is LayoutSettingsEvent.SetShowFullReleaseDate -> setShowFullReleaseDate(event.enabled)
             is LayoutSettingsEvent.SetNextUpFromFurthestEpisode -> setNextUpFromFurthestEpisode(event.enabled)
             is LayoutSettingsEvent.SetShowUnairedNextUp -> setShowUnairedNextUp(event.enabled)
+            is LayoutSettingsEvent.SetShowPremieresInCw -> setShowPremieresInCw(event.enabled)
+            is LayoutSettingsEvent.SetShowLibraryBadge -> setShowLibraryBadge(event.enabled)
+            is LayoutSettingsEvent.SetHideCalendar -> setHideCalendar(event.hidden)
             is LayoutSettingsEvent.SetContinueWatchingEnabled -> setContinueWatchingEnabled(event.enabled)
             is LayoutSettingsEvent.SetContinueWatchingSortMode -> setContinueWatchingSortMode(event.mode)
             is LayoutSettingsEvent.SetContinueWatchingClickAction -> setContinueWatchingClickAction(event.action)
@@ -651,10 +693,10 @@ class LayoutSettingsViewModel @Inject constructor(
         }
     }
 
-    private fun setModernSidebarBlurEnabled(enabled: Boolean) {
-        if (_uiState.value.modernSidebarBlurEnabled == enabled) return
+    private fun setModernSidebarGlass(glass: SidebarGlass) {
+        if (_uiState.value.modernSidebarGlass == glass) return
         viewModelScope.launch {
-            layoutPreferenceDataStore.setModernSidebarBlurEnabled(enabled)
+            layoutPreferenceDataStore.setModernSidebarGlass(glass)
         }
     }
 
@@ -669,6 +711,20 @@ class LayoutSettingsViewModel @Inject constructor(
         if (_uiState.value.modernHeroFullScreenBackdropEnabled == enabled) return
         viewModelScope.launch {
             layoutPreferenceDataStore.setModernHeroFullScreenBackdropEnabled(enabled)
+        }
+    }
+
+    private fun setHomeBackgroundMode(mode: BackgroundMode) {
+        if (_uiState.value.homeBackgroundMode == mode) return
+        viewModelScope.launch {
+            layoutPreferenceDataStore.setHomeBackgroundMode(mode)
+        }
+    }
+
+    private fun setDetailBackgroundMode(mode: BackgroundMode) {
+        if (_uiState.value.detailBackgroundMode == mode) return
+        viewModelScope.launch {
+            layoutPreferenceDataStore.setDetailBackgroundMode(mode)
         }
     }
 
@@ -952,6 +1008,27 @@ class LayoutSettingsViewModel @Inject constructor(
         if (_uiState.value.showUnairedNextUp == enabled) return
         viewModelScope.launch {
             layoutPreferenceDataStore.setShowUnairedNextUp(enabled)
+        }
+    }
+
+    private fun setShowPremieresInCw(enabled: Boolean) {
+        if (_uiState.value.showPremieresInCw == enabled) return
+        viewModelScope.launch {
+            layoutPreferenceDataStore.setShowPremieresInCw(enabled)
+        }
+    }
+
+    private fun setShowLibraryBadge(enabled: Boolean) {
+        if (_uiState.value.showLibraryBadge == enabled) return
+        viewModelScope.launch {
+            layoutPreferenceDataStore.setShowLibraryBadge(enabled)
+        }
+    }
+
+    private fun setHideCalendar(hidden: Boolean) {
+        if (_uiState.value.hideCalendar == hidden) return
+        viewModelScope.launch {
+            layoutPreferenceDataStore.setHideCalendar(hidden)
         }
     }
 
