@@ -1243,6 +1243,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         reason: Int
                     ) {
                         if (isReleasingPlayer || reason != Player.DISCONTINUITY_REASON_SEEK) return
+                        com.nuvio.tv.core.perf.Anomaly.playerSeek()
                         // Holding the seek button emits a discontinuity per step, and reading the
                         // span set on each one is real work on a cache holding thousands of spans.
                         val seekedToMs = newPosition.positionMs
@@ -1325,6 +1326,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                             rebufferTotalMs += lastRebufferMs
                             rebufferStartedAtMs = 0L
                             playbackAnalyticsDiagnostics.onRebufferEnded(this@apply, rebufferTotalMs, lastRebufferMs)
+                            com.nuvio.tv.core.perf.Anomaly.playerRebuffered(lastRebufferMs, currentStreamUrl.safeHost())
                         }
 
                         if (isScrubbingModeActive) {
@@ -1548,7 +1550,10 @@ internal fun PlayerRuntimeController.initializePlayer(
 
                     override fun onRenderedFirstFrame() {
                         val isFirstFrame = !hasRenderedFirstFrame  // capture BEFORE flipping
-                        if (isFirstFrame) com.nuvio.tv.core.perf.TurboPerf.mark("player_first_frame")
+                        if (isFirstFrame) {
+                            com.nuvio.tv.core.perf.TurboPerf.mark("player_first_frame")
+                            com.nuvio.tv.core.perf.Anomaly.playerFirstFrame(currentStreamUrl.safeHost())
+                        }
                         hasRenderedFirstFrame = true
                         if (isFirstFrame) recordPlayedRelease()
                         tunneledFirstFrameAssumed = false
@@ -1595,6 +1600,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         if (streamFallbackSession != null &&
                             (_exoPlayer !== this@apply || streamFallbackJob?.isActive == true)) return
                         if (isReleasingPlayer && error.errorCode == PlaybackException.ERROR_CODE_TIMEOUT) return
+                        com.nuvio.tv.core.perf.Anomaly.playerError(error.errorCodeName, currentStreamUrl.safeHost())
                         cancelFirstFrameWatchdog()
                         val detailedError = error.toDisplayMessage(context)
                         val audioDrmFailure = error.isAudioDrmFailure() &&

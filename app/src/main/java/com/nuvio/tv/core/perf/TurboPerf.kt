@@ -13,15 +13,16 @@ import android.view.Choreographer
 import android.view.KeyEvent
 import android.view.View
 import androidx.core.view.doOnPreDraw
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Lightweight performance log for weak TVs. Read it with: adb logcat -s TurboPerf
- * Every 10 s: frames, late frames, worst frame, heap, native heap, PSS-free device memory.
+ * Every 3 s: frames, late frames, worst frame, heap, native heap, PSS-free device memory.
  * Events: mark("name") prints a timestamped line. No URLs, titles or account data are logged.
  */
 object TurboPerf {
     const val TAG = "TurboPerf"
-    private const val REPORT_MS = 10_000L
+    private const val REPORT_MS = 3_000L
     private const val LATE_FRAME_NS = 33_000_000L
 
     private val main = Handler(Looper.getMainLooper())
@@ -30,6 +31,8 @@ object TurboPerf {
     private var frames = 0
     private var late = 0
     private var worstNs = 0L
+    private val drawn = AtomicInteger()
+    private var windowStartedAtMs = 0L
     private var started = false
 
     private val frameCallback = object : Choreographer.FrameCallback {
@@ -49,7 +52,8 @@ object TurboPerf {
     private val report = object : Runnable {
         override fun run() {
             logReport()
-            main.postDelayed(this, REPORT_MS)
+            // The property was cleared while the app stayed open.
+            if (!Log.isLoggable(TAG, Log.DEBUG)) setForeground(inForeground) else main.postDelayed(this, REPORT_MS)
         }
     }
 
@@ -60,10 +64,13 @@ object TurboPerf {
         mark("process_start")
     }
 
-    private var sampling = false
+    @Volatile private var sampling = false
+    private var inForeground = false
 
     // adb shell setprop log.tag.TurboPerf DEBUG; backgrounding always stops sampling.
+    // Read when the app comes to the front and on each D-pad key, so it can be switched on while open.
     fun setForeground(foreground: Boolean) {
+        inForeground = foreground
         val enable = foreground && Log.isLoggable(TAG, Log.DEBUG)
         if (sampling == enable) return
         sampling = enable
@@ -74,6 +81,8 @@ object TurboPerf {
         frames = 0
         late = 0
         worstNs = 0L
+        drawn.set(0)
+        windowStartedAtMs = SystemClock.uptimeMillis()
         if (enable) {
             Choreographer.getInstance().postFrameCallback(frameCallback)
             main.postDelayed(report, REPORT_MS)
@@ -86,6 +95,7 @@ object TurboPerf {
     private var pendingFocusSample = 0L
 
     fun dispatchDpad(event: KeyEvent, dispatch: () -> Boolean): Boolean {
+        if (!sampling && inForeground && event.action == KeyEvent.ACTION_DOWN) setForeground(true)
         if (!sampling || event.action != KeyEvent.ACTION_DOWN ||
             event.keyCode !in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT
         ) return dispatch()
@@ -101,7 +111,9 @@ object TurboPerf {
         }
     }
 
-    fun onHomeCardFocused(view: View) {
+    /** [kind] is a fixed word, never a title: scripts/speed_report.py presses OK on "catalog" only. */
+    fun onHomeCardFocused(view: View, kind: String) {
+        if (sampling) Log.d(TAG, "event=home_focus kind=$kind")
         if (!dispatchingDpad || pendingFocusSample != 0L) return
         val inputTimeMs = dpadEventTimeMs
         val focusTimeMs = SystemClock.uptimeMillis()
@@ -133,6 +145,19 @@ object TurboPerf {
         mark("hero_backdrop_loaded")
     }
 
+    /** Any thread: one frame really drawn, as opposed to a refresh with nothing to draw. */
+    fun onFrameDrawn() {
+        if (sampling) drawn.incrementAndGet()
+    }
+
+    fun onSlowFrame(totalMs: Long, screen: String, stages: String) {
+        if (sampling) Log.d(TAG, "event=frame ms=$totalMs screen=$screen stages=$stages")
+    }
+
+    fun onScreenChange(from: String, to: String, elapsedMs: Long) {
+        if (sampling) Log.d(TAG, "event=screen_change from=$from to=$to ms=$elapsedMs")
+    }
+
     fun mark(name: String) {
         Log.i(TAG, "event=$name uptimeMs=${android.os.SystemClock.uptimeMillis()}")
     }
@@ -147,8 +172,11 @@ object TurboPerf {
         Log.i(
             TAG,
             "frames=$frames late=$late worstMs=${worstNs / 1_000_000} heapMb=$heapMb nativeMb=$nativeMb " +
-                "availMb=${memory.availMem / MB} lowMem=${memory.lowMemory}"
+                "availMb=${memory.availMem / MB} lowMem=${memory.lowMemory} " +
+                "sinceMs=${SystemClock.uptimeMillis() - windowStartedAtMs} drawn=${drawn.getAndSet(0)} " +
+                "screen=${Anomaly.screen}"
         )
+        windowStartedAtMs = SystemClock.uptimeMillis()
         frames = 0
         late = 0
         worstNs = 0L

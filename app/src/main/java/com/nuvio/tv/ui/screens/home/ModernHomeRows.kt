@@ -220,7 +220,7 @@ private fun ModernContinueWatchingRowItem(
                 isCardFocusedRef[0] = it.isFocused
                 isCardFocused = it.isFocused
                 if (it.isFocused) {
-                    com.nuvio.tv.core.perf.TurboPerf.onHomeCardFocused(focusView)
+                    com.nuvio.tv.core.perf.TurboPerf.onHomeCardFocused(focusView, "continue")
                     latestOnFocused.value()
                 }
             }
@@ -442,7 +442,11 @@ private fun ModernCatalogRowItem(
             { focused: Boolean ->
                 isCardFocusedRef[0] = focused
                 isCardFocusedState.value = focused
-                if (focused) com.nuvio.tv.core.perf.TurboPerf.onHomeCardFocused(focusView)
+                if (focused) {
+                    val catalog = latestPayload.value as? ModernPayload.Catalog
+                    val isTitle = catalog != null && !catalog.itemId.startsWith("__placeholder_")
+                    com.nuvio.tv.core.perf.TurboPerf.onHomeCardFocused(focusView, if (isTitle) "catalog" else "other")
+                }
                 if (!focused) {
                     focusJobRef[0]?.cancel()
                     focusJobRef[0] = null

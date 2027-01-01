@@ -115,6 +115,7 @@ class PlayerViewModel @Inject constructor(
         // Posters are not needed while watching; give their memory to the player.
         coil3.SingletonImageLoader.get(context).memoryCache?.clear()
         com.nuvio.tv.core.perf.TurboPerf.mark("player_open")
+        com.nuvio.tv.core.perf.Anomaly.playerOpened()
     }
 
     internal val controller = PlayerRuntimeController(
@@ -324,6 +325,7 @@ class PlayerViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        com.nuvio.tv.core.perf.Anomaly.playerClosed()
         postPlayRecommendationController.stop()
         controller.onCleared()
         // Allow the trailer player to be re-created when returning to home screen.

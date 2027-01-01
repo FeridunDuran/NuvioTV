@@ -1162,6 +1162,7 @@ open class MainActivity : ComponentActivity() {
                         val holder = PerformanceMetricsState.getHolderForHierarchy(view)
                         if (currentRoute != null) {
                             holder.state?.putState("Screen", currentRoute)
+                            com.nuvio.tv.core.perf.Anomaly.onScreen(currentRoute, view)
                         }
                     }
 
@@ -1550,6 +1551,7 @@ open class MainActivity : ComponentActivity() {
             }
             return true
         }
+        com.nuvio.tv.core.perf.Anomaly.onKey(event)
         return com.nuvio.tv.core.perf.TurboPerf.dispatchDpad(event) { super.dispatchKeyEvent(event) }
     }
 
@@ -1562,6 +1564,7 @@ open class MainActivity : ComponentActivity() {
         super.onStart()
         com.nuvio.tv.core.perf.TurboPerf.setForeground(true)
         com.nuvio.tv.core.perf.BlackBox.markForeground()
+        com.nuvio.tv.core.perf.Anomaly.startFrames(window)
         startupSyncService.startPeriodicSurfacePulls()
     }
 
@@ -1569,6 +1572,8 @@ open class MainActivity : ComponentActivity() {
         externalPlaybackTracker.onExternalPlayerCoveredApp()
         super.onStop()
         com.nuvio.tv.core.perf.TurboPerf.setForeground(false)
+        com.nuvio.tv.core.perf.Anomaly.stopFrames()
+        com.nuvio.tv.core.perf.Anomaly.writeSummary()
         com.nuvio.tv.core.perf.BlackBox.markBackground()
         startupSyncService.stopPeriodicSurfacePulls()
     }

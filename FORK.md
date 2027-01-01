@@ -35,10 +35,30 @@ the upstream change and re-apply the line under that comment.
 | Trailer | SurfaceView, no letterbox readback on constrained devices | `TrailerPlayer.kt` |
 | Images | Coil read 10 s / call 20 s | `NuvioApplication.kt` |
 | Sources | 1080p > 720p > 4K, promo entries hidden | `StreamProviderGrouping.kt` |
-| Diagnostics | `TurboPerf` (opt-in), `BlackBox` log | `core/perf/` (fork-only files) |
+| Posters | Plain posters (no ratings drawn on them) are the default poster source; clearing the setting gives the add-on's own | `LayoutPreferenceDataStore.kt` |
+| Trakt | First automatic check 15 s after a cold start | `TraktSyncRepository.kt` |
+| Source list | Connects to the first 3 source hosts while the list is read (host only, no link is opened) | `core/network/SourcePreconnector.kt`, `StreamScreenViewModel.kt` |
+| Diagnostics | `TurboPerf` (opt-in), `BlackBox` log, `Anomaly` (measures over their limit) | `core/perf/` (fork-only files) |
 
-Fork-only files never conflict: `core/perf/TurboPerf.kt`, `core/perf/BlackBox.kt`,
+Fork-only files never conflict: `core/perf/*.kt`, `core/network/SourcePreconnector.kt`, `iptv/`,
 `HomeRenderingPolicy.kt`, `LaunchIntentReplay.kt`, `AddonResponseSizeDiagnostics.kt`, `scripts/*.py`.
+
+## Finding slow places
+
+- `python scripts/anomaly_report.py --tv <TV address>:5555` ranks what went over its limit in normal use: late
+  playback start, rebuffering, failing add-ons, slow frames with their cause, late key response, low memory. The
+  limits are the `Kind` table in `core/perf/Anomaly.kt`. Only screen names and hosts are logged.
+- `python scripts/speed_report.py --tv <TV address>:5555` drives Home for about a minute and compares with the
+  previous run. It sends nothing while something plays. Open the app on Home first.
+- New files in `scripts/` are ignored by `.gitignore`; add them with `git add -f`.
+- If Gradle stops with "Unable to establish loopback connection" on Windows, set
+  `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=<a folder with a short, plain path>`.
+
+## Live TV
+
+`iptv/` is a static add-on served from GitHub. Edit `iptv/kanallar.m3u`, run
+`python iptv/build_addon.py --cards --check`, commit and push. Install address:
+`https://raw.githubusercontent.com/FeridunDuran/NuvioTV/turbo/iptv/manifest.json`
 
 ## New upstream features to check after a merge
 

@@ -108,6 +108,8 @@ object NetworkModule {
             .cache(Cache(File(context.cacheDir, "http_cache_v2"), 50L * 1024 * 1024)) // 50 MB disk cache
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
+            // Personal build: slow and failing servers go to the black box.
+            .addInterceptor(com.nuvio.tv.core.perf.AnomalyInterceptor())
             .addInterceptor { chain ->
                 val version = BuildConfig.VERSION_NAME.ifBlank { "dev" }
                 val request = chain.request().newBuilder()

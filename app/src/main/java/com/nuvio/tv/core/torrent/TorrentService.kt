@@ -224,6 +224,7 @@ class TorrentService @Inject constructor(
                 throw CancellationException("Torrent stream start was cancelled")
             }
             logPhase(startedAtMs, "route_ready", "generation=$generation")
+            com.nuvio.tv.core.perf.Anomaly.p2pStarted(elapsedSince(startedAtMs))
             stream.url
         } catch (cancellation: CancellationException) {
             Log.w(TorrentDiagnosticTag, "start phase=${phase.get()} cancelled elapsedMs=${elapsedSince(startedAtMs)}")
@@ -238,6 +239,7 @@ class TorrentService @Inject constructor(
                     "error=${diagnosticMessage(error.message)}",
                 error
             )
+            com.nuvio.tv.core.perf.Anomaly.p2pFailed(error)
             val terminalState = TorrentState.Error(error.message ?: unknownErrorMessage())
             withContext(NonCancellable) {
                 cleanupFailedStart(generation, activeEngine, preparedStream, attached, terminalState)

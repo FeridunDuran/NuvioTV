@@ -17,7 +17,8 @@ import java.util.concurrent.Executors
  * /sdcard/Android/data/<pkg>/files/blackbox.log (readable over adb without root), capped at 256 KB
  * with one rotated copy. Writes happen on one background thread; callers only enqueue a string.
  * Events: app start (and whether the previous session ended without passing onStop), crashes,
- * trim-memory levels, image load failures (rate-limited), and anything else passed to [log].
+ * trim-memory levels, image load failures (rate-limited), measures over their limit
+ * ([Anomaly]), and anything else passed to [log]. Read it with scripts/anomaly_report.py.
  */
 object BlackBox {
     private const val TAG = "BlackBox"
