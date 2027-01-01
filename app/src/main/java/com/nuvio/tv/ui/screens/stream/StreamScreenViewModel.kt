@@ -85,6 +85,9 @@ private const val TAG = "StreamScreenViewModel"
 private const val DIRECT_AUTOPLAY_HARD_TIMEOUT_MS = 60_000L
 private const val STREAM_FILTER_PAGE_SIZE = 100
 
+/** Personal build: how many sources from the top of the list are looked at for their hosts. */
+private const val PRECONNECT_SOURCES = 8
+
 @HiltViewModel
 class StreamScreenViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -774,6 +777,10 @@ class StreamScreenViewModel @Inject constructor(
                         }
                     )
                 }
+                // Personal build: the first hosts of the list are connected while it is being read.
+                com.nuvio.tv.core.network.SourcePreconnector.shared.preconnect(
+                    paginatedStreams.take(PRECONNECT_SOURCES).map { it.url }
+                )
                 if (!firstSourcesMarked && allStreams.isNotEmpty()) {
                     firstSourcesMarked = true
                     Log.i("TurboPerf", "event=stream_first_results elapsedMs=${android.os.SystemClock.uptimeMillis() - presentationStartedAtMs}")
