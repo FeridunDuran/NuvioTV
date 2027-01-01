@@ -1,4 +1,15 @@
 #EXTM3U
+#EXTINF:-1 group-title="Reality",Discovery Channel
+http://85.237.89.70:9590/uk-s/Discovery-Channel/index.m3u8
+#EXTINF:-1 group-title="Reality",Discovery Science
+http://85.237.89.70:9590/uk-s/Discovery-Science/index.m3u8
+#EXTINF:-1 group-title="Reality",DMAX
+http://85.237.89.70:9590/uk-s/Dmax/index.m3u8
+#EXTINF:-1 group-title="Reality",TLC
+http://94.130.33.171:8089/37/index.m3u8
+
+
+
 # Yeni kanal: asagidaki gibi iki satir ekle (ad satiri + adres satiri).
 #EXTINF:-1 tvg-logo="https://i.imgur.com/hbJAs8h.png" group-title="Reality",All Reality by WE tv
 https://amc-absolutereality-1-us.vizio.wurl.tv/playlist.m3u8
