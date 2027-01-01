@@ -1,1 +1,1 @@
-{"id":"tr.feridunduran.canlitv","version":"1.0.0","name":"Canlı TV","description":"Ücretsiz yayın yapan Türk televizyon kanalları.","types":["channel"],"idPrefixes":["trtv-"],"resources":["catalog","meta","stream"],"catalogs":[{"type":"channel","id":"trtv","name":"Canlı TV"}]}
+{"id":"tr.feridunduran.canlitv","version":"1.1.0","name":"Canlı TV","description":"TLC benzeri ücretsiz İngilizce kanallar.","types":["channel"],"idPrefixes":["trtv-"],"resources":["catalog","meta","stream"],"catalogs":[{"type":"channel","id":"trtv","name":"Canlı TV"}]}

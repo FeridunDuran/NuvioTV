@@ -114,8 +114,8 @@ def files(channels):
             "streams": [{"name": "Canlı", "title": channel["name"], "url": channel["url"]}]}
     yield f"catalog/{TYPE}/{CATALOG}.json", {"metas": previews}
     yield "manifest.json", {
-        "id": "tr.feridunduran.canlitv", "version": "1.0.0", "name": "Canlı TV",
-        "description": "Ücretsiz yayın yapan Türk televizyon kanalları.",
+        "id": "tr.feridunduran.canlitv", "version": "1.1.0", "name": "Canlı TV",
+        "description": "TLC benzeri ücretsiz İngilizce kanallar.",
         "types": [TYPE], "idPrefixes": ["trtv-"], "resources": ["catalog", "meta", "stream"],
         "catalogs": [{"type": TYPE, "id": CATALOG, "name": "Canlı TV"}]}
 
