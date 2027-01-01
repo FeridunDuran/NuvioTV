@@ -1,0 +1,26 @@
+name: Live TV add-on
+
+# Personal build: rebuilds the static add-on when the channel list is edited on GitHub.
+on:
+  push:
+    branches: [turbo]
+    paths: ["iptv/kanallar.m3u"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get install -y --no-install-recommends python3-pil fonts-dejavu-core
+      - run: /usr/bin/python3 iptv/build_addon.py --cards
+      - run: |
+          git add iptv
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "iptv: rebuild from kanallar.m3u"
+          git push
