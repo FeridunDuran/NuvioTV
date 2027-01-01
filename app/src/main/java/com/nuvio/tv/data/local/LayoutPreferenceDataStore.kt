@@ -52,6 +52,15 @@ import javax.inject.Singleton
 /** Personal build: posters without ratings. A title without an IMDb id keeps its own. */
 private const val PLAIN_POSTER_PATTERN = "https://images.metahub.space/poster/medium/{imdb_id}/img"
 
+/** Personal build: stored when the source is cleared by hand. The account sync writes blank for "never set". */
+private const val POSTER_PATTERN_OFF = "off"
+
+internal fun effectivePosterPattern(stored: String?): String = when {
+    stored.isNullOrBlank() -> PLAIN_POSTER_PATTERN
+    stored == POSTER_PATTERN_OFF -> ""
+    else -> stored
+}
+
 @Singleton
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class LayoutPreferenceDataStore @Inject constructor(
@@ -508,7 +517,7 @@ class LayoutPreferenceDataStore @Inject constructor(
      * Personal build: never set = plain posters, without the ratings some add-ons draw on theirs.
      */
     val customPosterUrlPattern: Flow<String> = profileFlow { prefs ->
-        prefs[customPosterUrlPatternKey] ?: PLAIN_POSTER_PATTERN
+        effectivePosterPattern(prefs[customPosterUrlPatternKey])
     }
 
     val customPosterEnabledScreens: Flow<Set<com.nuvio.tv.core.poster.CustomPosterScreen>> = profileFlow { prefs ->
@@ -547,14 +556,13 @@ class LayoutPreferenceDataStore @Inject constructor(
 
     suspend fun setCustomPosterUrlPattern(pattern: String) {
         store().edit { prefs ->
-            // Personal build: blank is kept, so "off" differs from "never set".
-            prefs[customPosterUrlPatternKey] = pattern.trim()
+            prefs[customPosterUrlPatternKey] = pattern.trim().ifEmpty { POSTER_PATTERN_OFF }
         }
     }
 
     suspend fun clearCustomPosterSettings() {
         store().edit { prefs ->
-            prefs[customPosterUrlPatternKey] = ""
+            prefs[customPosterUrlPatternKey] = POSTER_PATTERN_OFF
             prefs.remove(customPosterEnabledScreensKey)
         }
     }
