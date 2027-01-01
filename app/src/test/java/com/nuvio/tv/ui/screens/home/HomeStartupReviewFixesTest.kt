@@ -150,6 +150,52 @@ class HomeStartupReviewFixesTest {
     }
 
     @Test
+    fun `a stored row is shown while the network has not answered and is replaced by the answer`() = runHomeTest {
+        val gates = catalogGates("cat1", "cat2")
+        val repository = gatedCatalogRepository(gates)
+        coEvery {
+            repository.getCachedHomeCatalog(any(), any(), any(), "cat1", any(), any(), any(), any())
+        } returns testRow("addon1", "cat1", listOf(testItem("stored")))
+        val viewModel = newViewModel(catalogRepository = repository)
+        viewModel.startCatalogLoad(HomeLayout.MODERN, gates.keys)
+        runCurrent()
+
+        advance(250)
+        assertEquals(listOf("cat1"), viewModel.visibleCatalogIds())
+
+        arrive(gates, "cat1", items = listOf(testItem("fresh")))
+        arrive(gates, "cat2")
+        advance(400)
+        assertEquals(listOf("cat1", "cat2"), viewModel.visibleCatalogIds())
+        assertEquals("fresh", viewModel.readCatalogRow(key("cat1"))?.items?.single()?.id)
+    }
+
+    @Test
+    fun `a row that failed with a server error is asked for once more, a missing one is not`() = runHomeTest {
+        val asked = mutableListOf<String>()
+        val viewModel = newViewModel(catalogRepository = fakeCatalogRepository { catalogId ->
+            asked += catalogId
+            flow {
+                emit(
+                    when {
+                        catalogId == "missing" -> NetworkResult.Error("gone", 404)
+                        catalogId == "down" || asked.count { it == catalogId } == 1 -> NetworkResult.Error("down", 525)
+                        else -> NetworkResult.Success(testRow("addon1", catalogId, listOf(testItem("item"))))
+                    }
+                )
+            }
+        })
+        viewModel.startCatalogLoad(HomeLayout.MODERN, listOf("flaky", "down", "missing"))
+        advance(3_900)
+        assertEquals(emptyList<String>(), viewModel.visibleCatalogIds())
+        advance(600)
+        assertEquals(listOf("flaky"), viewModel.visibleCatalogIds())
+        advance(20_000)
+        assertEquals(mapOf("flaky" to 2, "down" to 2, "missing" to 1), asked.groupingBy { it }.eachCount())
+        assertEquals(0, viewModel.pendingCatalogLoads)
+    }
+
+    @Test
     fun `Grid never holds startup and later rows neither postpone the first render nor a queued update`() =
         runHomeTest {
             val gates = catalogGates("cat1", "cat2", "cat3", "cat4", "cat5")
@@ -851,6 +897,7 @@ class HomeStartupReviewFixesTest {
             every {
                 getCatalog(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
             } answers { answer(arg(3)) }
+            coEvery { getCachedHomeCatalog(any(), any(), any(), any(), any(), any(), any(), any()) } returns null
         }
 
     /** Each catalog answers when its gate completes; catalogs without a gate never answer. */

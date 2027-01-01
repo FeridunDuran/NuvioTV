@@ -113,8 +113,8 @@ class HomeEnrichmentRetryTest {
         focusAndSettle(viewModel, item(itemId))
         assertEquals("a resolved item must not be refetched", 2, calls.get())
         assertEquals(
-            "the background detail prefetch runs once per distinct item, not once per focus",
-            2,
+            "Personal build: focus never starts a background detail prefetch",
+            0,
             backgroundCalls.get()
         )
     }
